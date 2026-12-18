@@ -24,7 +24,7 @@
 | --- | --- |
 | 프론트엔드 | React 19, Vite, MUI |
 | 백엔드 | Spring Boot (JWT 인증), PostgreSQL(Supabase), Supabase Storage — [aivlestudy/miniproject5](https://github.com/aivlestudy/miniproject5) |
-| AI 표지 | OpenAI Images API (`gpt-image-2`), Vite 개발 서버 미들웨어로 프록시 |
+| AI 표지 | OpenAI Images API (`gpt-image-2`), 백엔드 `POST /api/v1/covers/generate`가 호출 |
 | 린트 | oxlint |
 
 ## 아키텍처
@@ -38,26 +38,20 @@ flowchart LR
     UI <--> App
     App <--> API
   end
-  subgraph Vite["Vite 개발 서버"]
-    MW["/api/generate-cover<br/>server/generateCover.js"]
-    ENV[(".env<br/>OPEN_API_KEY")]
-    ENV -.-> MW
-  end
   BE["Spring 백엔드 :8080<br/>/api/v1"]
   DB[("PostgreSQL<br/>Supabase")]
   ST[("Supabase Storage<br/>book-covers")]
   OAI["OpenAI Images API<br/>gpt-image-2"]
 
   API -->|"회원, 도서, 서재, 캘린더<br/>Bearer accessToken"| BE
-  API -->|"표지 생성 요청"| MW
-  MW -->|"Bearer 키"| OAI
+  BE -->|"표지 생성 (서버의 OPENAI_API_KEY)"| OAI
   BE --> DB
   BE -->|"표지 PNG 업로드"| ST
 ```
 
 - 데이터 요청은 모두 `src/api.js`를 거쳐 백엔드(`/api/v1`)로 갑니다. 화면 컴포넌트는 `api.js`의 함수만 사용합니다.
 - accessToken은 메모리에, refreshToken은 localStorage에 둡니다. 401을 받으면 토큰을 한 번 재발급받아 다시 요청합니다.
-- 표지 생성은 Vite 개발 서버가 `.env`의 키로 OpenAI를 대신 호출합니다. 키는 브라우저로 가지 않습니다.
+- 표지 생성은 백엔드가 서버의 키로 OpenAI를 대신 호출합니다. 키는 브라우저로 가지 않고, 로그인한 회원만 부를 수 있습니다.
 - 생성한 표지는 백엔드에 보내면 백엔드가 Storage에 올리고 공개 URL만 DB에 저장합니다.
 
 ## 화면 흐름
@@ -88,8 +82,6 @@ flowchart LR
 ```
 miniproject4/
 └── my-app/                       # React 앱
-    ├── server/generateCover.js   # /api/generate-cover 핸들러 (OpenAI 호출)
-    ├── vite.config.js            # 위 핸들러를 개발 서버에 연결
     ├── public/logo.png           # RE: VIEW 로고
     └── src/
         ├── App.jsx               # 상태 관리, 화면 전환
@@ -112,19 +104,16 @@ cd my-app && npm install && npm run dev
 
 ### 환경 변수 (my-app/.env)
 
-`.env`는 git에서 제외됩니다. 바꾼 뒤에는 `npm run dev`를 다시 시작합니다.
+선택 사항입니다. `.env`는 git에서 제외됩니다. 바꾼 뒤에는 `npm run dev`를 다시 시작합니다.
 
 ```
-# AI 표지 생성용 OpenAI 키 (필수)
-OPEN_API_KEY=sk-...
-
 # 백엔드 주소 (선택, 기본값 http://localhost:8080/api/v1)
 VITE_API_URL=http://localhost:8080/api/v1
 ```
 
-> 수업 예제는 화면에서 OpenAI API 키를 직접 입력하는 방식이지만, 이 프로젝트는 `.env`로 처리했습니다. 키는 Vite 개발 서버만 읽으므로 브라우저에 노출되지 않습니다.
+> 수업 예제는 화면에서 OpenAI API 키를 직접 입력하는 방식이지만, 이 프로젝트는 백엔드의 `OPENAI_API_KEY` 환경변수로 처리했습니다. 키는 서버만 읽으므로 브라우저에 노출되지 않습니다.
 
-- 표지 생성은 `npm run dev`에서만 동작합니다. (`build` / `preview` 결과물은 미지원)
+- 표지 생성도 백엔드 API라서 `npm run build` 결과물을 정적 호스팅으로 배포해도 동작합니다.
 
 ## API
 
@@ -150,42 +139,40 @@ VITE_API_URL=http://localhost:8080/api/v1
 - 실패 응답은 `{ status, code, message, fields }`이며, 화면은 서버의 한글 `message`를 그대로 보여 줍니다.
 - 독서 상태를 바꾸면 읽기 시작일과 완독일은 백엔드가 규칙대로 채웁니다.
 
-### 표지 생성 API: `POST /api/generate-cover` (Vite 개발 서버)
+### 표지 생성 API: `POST /api/v1/covers/generate` (백엔드)
 
-OpenAI `gpt-image-2`로 1024×1536 PNG를 만들어 base64로 돌려줍니다. 저장은 하지 않으며, 화면이 Data URL로 바꿔 백엔드의 `PATCH /user-books/{userBookId}`로 보냅니다.
+OpenAI `gpt-image-2`로 1024×1536 PNG를 만들어 base64로 돌려줍니다. 저장은 하지 않으며, 화면이 Data URL로 바꿔 백엔드의 `PATCH /user-books/{userBookId}`로 보냅니다. 다른 API처럼 `api.js`의 `request()`로 부르므로 Bearer 토큰과 401 재발급이 그대로 적용됩니다.
 
-- **헤더**: `Content-Type: application/json` (정확히 이 값만 허용)
-- **본문** (20,000자 이하)
-  - `title`, `content`: 필수, 공백 불가
-  - `author`: 선택, 서버에서 200자로 자름 (비어 있으면 표지에 제목만 넣음)
+- **본문**
+  - `title`(300자), `content`(3,000자): 필수, 공백 불가
+  - `author`: 선택, 200자 (비어 있으면 표지에 제목만 넣음)
   - `quality`: `low` / `medium` / `high`, 기본값 `medium`
-- **성공**: `200` `{ "b64_json": "iVBORw0KGgo..." }`
-- **실패**: `{ "error": "화면에 보여 줄 메시지" }`
+- **성공**: `200` `{ "b64Json": "iVBORw0KGgo..." }`
+- **실패**: 다른 API와 같은 `{ status, code, message }`
 
-| 상태 | 원인 |
-| --- | --- |
-| `400` | 잘못된 JSON, `title`/`content` 누락, 잘못된 `quality`, OpenAI 안전 필터 |
-| `401`, `403` | OpenAI 키 또는 모델 권한 오류 |
-| `405`, `413`, `415` | POST가 아님, 본문 20,000자 초과, JSON이 아님 |
-| `429` | OpenAI 사용 한도 초과 |
-| `502` | OpenAI 실패, 응답에 이미지 없음, 연결 오류·시간 초과(180초) |
-| `503` | `OPEN_API_KEY` 미설정 |
+| 상태 | code | 원인 |
+| --- | --- | --- |
+| `400` | `INVALID_INPUT` | `title`/`content` 누락, 길이 초과, 잘못된 `quality` |
+| `400` | `AI_SAFETY_REJECTED` | OpenAI 안전 필터 |
+| `401` | `UNAUTHORIZED` | 토큰 없음, 만료 |
+| `429` | `AI_RATE_LIMITED` | OpenAI 사용 한도 초과 |
+| `502` | `AI_GENERATION_FAILED` | OpenAI 실패, 응답에 이미지 없음, 연결 오류·시간 초과(180초) |
+| `503` | `AI_NOT_CONFIGURED` | 서버에 OpenAI 키가 없거나 키·모델 권한 오류 |
 
 ```mermaid
 sequenceDiagram
   actor U as 사용자
   participant R as React (BookDetail / App)
-  participant V as Vite 서버
-  participant O as OpenAI
   participant B as Spring 백엔드
+  participant O as OpenAI
   participant S as Supabase Storage
 
   U->>R: AI 표지 만들기 (품질 선택)
-  R->>V: POST /api/generate-cover (title, author, content, quality)
-  Note over V: .env의 OPEN_API_KEY 사용
-  V->>O: POST /v1/images/generations
-  O-->>V: b64_json
-  V-->>R: b64_json
+  R->>B: POST /covers/generate (title, author, content, quality)
+  Note over B: 서버의 OPENAI_API_KEY 사용
+  B->>O: POST /v1/images/generations
+  O-->>B: b64_json
+  B-->>R: b64Json
   R->>R: Data URL로 변환
   R->>B: PATCH /user-books/{id} (coverImageUrl = Data URL)
   B->>S: PNG 업로드

@@ -226,27 +226,20 @@ export async function restoreLogin() {
 }
 
 // ── AI 표지 ──
-// Vite 개발 서버(server/generateCover.js)가 처리하므로 백엔드 주소가 아닌 현재 주소로 요청
+// 백엔드가 OpenAI를 호출하고 PNG base64만 돌려줌 (로그인 필요, 키는 서버에만 있음)
 export async function generateCover({ title, author, content, quality }) {
-  const response = await fetch('/api/generate-cover', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      title: title.slice(0, 300),
-      author: typeof author === 'string' ? author.trim().slice(0, 200) : '',
-      content: content.slice(0, 3000),
-      quality,
-    }),
+  const image = await request('/covers/generate', 'POST', {
+    title: title.slice(0, 300),
+    author: typeof author === 'string' ? author.trim().slice(0, 200) : '',
+    content: content.slice(0, 3000),
+    quality,
   })
-  const image = await response.json().catch(() => null)
-  if (!response.ok || !image?.b64_json) {
-    throw new ApiError(response.status, image?.error ?? '표지 생성 응답을 읽을 수 없습니다.')
-  }
-  return image.b64_json
+  if (!image?.b64Json) throw new ApiError(502, '표지 생성 응답을 읽을 수 없습니다.')
+  return image.b64Json
 }
 
 // 백엔드 에러 코드 -> 화면에 보여 줄 문구 (명세 1.4)
-// 서버 문구가 한글이 아닐 때 쓰는 대신 문구 (AI_* 는 Vite 표지 생성 서버의 에러)
+// 서버 문구가 한글이 아닐 때 쓰는 대신 문구 (AI_* 는 표지 생성 POST /covers/generate의 에러)
 const ERROR_MESSAGES = {
   INVALID_INPUT: '입력값을 확인해 주세요.',
   AI_SAFETY_REJECTED: 'AI 안전 필터에 걸렸습니다. 내용을 바꿔 다시 시도해 주세요.',

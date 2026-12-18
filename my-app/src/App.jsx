@@ -266,7 +266,7 @@ function App() {
     }
   }
 
-  // AI 표지 생성 (1, 2단계는 Vite 서버의 server/generateCover.js가 처리 — API 키를 브라우저에 노출하지 않기 위해)
+  // AI 표지 생성 (1, 2단계는 백엔드 POST /covers/generate가 처리 — API 키를 브라우저에 노출하지 않기 위해)
   async function handleGenerateCover(quality) {
     if (!selected || generatingId !== null) return
     const { userBookId, title, author, content } = selected
@@ -275,10 +275,10 @@ function App() {
 
     try {
       // 1. 도서 제목과 내용으로 프롬프트 구성 -> 서버에 도서 정보 전달
-      // 2. OpenAI로 표지 이미지 생성 요청 (POST) -> 서버가 b64_json만 돌려줌
+      // 2. OpenAI로 표지 이미지 생성 요청 (POST) -> 서버가 b64Json만 돌려줌
       const b64 = await generateCover({ title, author, content, quality })
 
-      // 3. 응답의 b64_json을 Data URL로 변환
+      // 3. 응답의 b64Json을 Data URL로 변환
       const coverImageUrl = `data:image/png;base64,${b64}`
 
       // 4. 변환한 Data URL을 서버에 저장 (PATCH /user-books/{id}, coverImageUrl만)
