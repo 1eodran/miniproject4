@@ -1,6 +1,6 @@
 # 도서 관리 서재 (AIVLE 미니프로젝트 4)
 
-도서를 등록·조회·수정·삭제하고, 책 내용을 바탕으로 OpenAI 이미지 모델로 표지를 만들어 주는 미니프로젝트 입니다.
+도서를 등록·조회·수정·삭제하고, 책 내용을 바탕으로 OpenAI 이미지 모델로 표지를 만들어 주는 미니프로젝트입니다.
 
 ## 주요 기능
 
@@ -181,8 +181,8 @@ sequenceDiagram
 <img width="1280" height="800" alt="image12" src="https://github.com/user-attachments/assets/f803e410-0ef4-49e1-94aa-111fa3641e74" />
 
 **전체목록**
-- 책장처럼 꽃힌 카드로 표지,제목,별점 등록일 표시
-- 새 책 꽃기 슬롯에서 바로 등록 화면으로 이동
+- 책장처럼 꽂힌 카드로 표지,제목,별점 등록일 표시
+- 새 책 꽂기 슬롯에서 바로 등록 화면으로 이동
 
 <img width="1280" height="800" alt="image13" src="https://github.com/user-attachments/assets/7ac85f1b-7815-4707-80b8-4eb05e769eae" />
 
